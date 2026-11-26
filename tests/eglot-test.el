@@ -78,5 +78,38 @@ which evaluates the flake."
     ;; No hand-written entry: Eglot's own alternatives cover this.
     (should-not (string-match-p "nix-mode[^)]*rnix\\|nixd\\|\"nil\"" code))))
 
+(defun em-test--setopt-value (option)
+  "Return the quoted value config.el passes to `setopt' for OPTION, or :absent."
+  (let ((found :absent))
+    (dolist (form (cfg-test-read-forms))
+      (dolist (s (cfg-test-find-all form 'setopt))
+        (when (eq (nth 1 s) option)
+          (setq found (eval (nth 2 s) t)))))
+    found))
+
+(ert-deftest eglot/semantic-tokens-limited-to-what-tree-sitter-cannot-know ()
+  "Semantic tokens paint only enum members, type parameters, namespaces and
+deprecation.  Every other type (operator, variable, parameter, function ...)
+and modifier (declaration, definition, readonly ...) stays with tree-sitter,
+so starting Eglot does not repaint the buffer."
+  ;; Arrange / Act
+  (let ((types (em-test--setopt-value 'eglot-semantic-token-types))
+        (modifiers (em-test--setopt-value 'eglot-semantic-token-modifiers)))
+    ;; Assert
+    (should (equal (sort (copy-sequence types) #'string<)
+                   '("enumMember" "namespace" "typeParameter")))
+    (should (equal modifiers '("deprecated")))))
+
+(ert-deftest eglot/semantic-token-options-applied ()
+  "The limited lists are live once Eglot loads, and pass the option types."
+  ;; Arrange
+  (skip-unless (em-test--config-loaded-p))
+  ;; Act
+  (should (require 'eglot nil t))
+  ;; Assert
+  (should (equal (sort (copy-sequence eglot-semantic-token-types) #'string<)
+                 '("enumMember" "namespace" "typeParameter")))
+  (should (equal eglot-semantic-token-modifiers '("deprecated"))))
+
 (provide 'eglot-test)
 ;;; eglot-test.el ends here

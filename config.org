@@ -1660,6 +1660,15 @@ other package, so there is no =:ensure nil= here.
     ;; `summary' is the literal choice with the same meaning ("summarise the
     ;; edit and prompt"), so this is a no-op behaviour change, warning gone.
     (setopt eglot-confirm-server-edits 'summary)
+    ;; Eglot (1.20+) turns on `eglot-semantic-tokens-mode' for every server
+    ;; that offers semantic tokens, and paints those faces over the
+    ;; tree-sitter ones -- operators and declarations as function names,
+    ;; every variable and parameter in `font-lock-variable-name-face'. Keep
+    ;; only what tree-sitter cannot work out from the syntax alone: which
+    ;; identifiers are enum members, type parameters or namespaces, and which
+    ;; symbols are deprecated. Tree-sitter keeps everything else.
+    (setopt eglot-semantic-token-types '("enumMember" "typeParameter" "namespace"))
+    (setopt eglot-semantic-token-modifiers '("deprecated"))
     (add-to-list 'eglot-server-programs
                  '((csharp-ts-mode csharp-mode) . ("Microsoft.CodeAnalysis.LanguageServer" "--logLevel" "Debug" "--extensionLogDirectory" "~/.dotnet/logs" "--stdio")))
     ;; C# is excluded from `apheleia-mode-alist' (see Formatting (Apheleia))
