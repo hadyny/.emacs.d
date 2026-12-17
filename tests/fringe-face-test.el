@@ -6,11 +6,11 @@
 ;; section), where the two backgrounds abutted and the seam fell right where
 ;; the error/warning glyphs are read. `my/apply-fringe-face' levels `fringe'
 ;; to `default''s resolved background instead, called from the appearance hook
-;; alongside `my/apply-diff-hl-faces' so it tracks Latte/Mocha rather than
+;; alongside `my/apply-diff-hl-faces' so it tracks Lotus/Wave rather than
 ;; being pinned to one palette.
 ;;
-;; It reads `default' rather than `catppuccin-color': that lookup always
-;; returns the GUI colour, but on a 256-colour terminal Catppuccin draws
+;; It reads `default' rather than `my/kanagawa-color': that lookup always
+;; returns the GUI colour, but on a 256-colour terminal Kanagawa draws
 ;; `default' with a quantised one, so the two would not match there.
 ;;
 ;; `fringe' is a built-in face that always exists, unlike diff-hl's faces, so

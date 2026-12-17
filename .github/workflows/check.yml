@@ -50,4 +50,6 @@ jobs:
         run: nix run nixpkgs#statix -- check .
 
       - name: Check for dead code
-        run: nix run nixpkgs#deadnix -- --fail .
+        # straight/ (gitignored) holds third-party checkouts with their own test
+        # fixtures, so exclude it to give the same result in a local checkout.
+        run: nix run nixpkgs#deadnix -- --fail --exclude straight -- .

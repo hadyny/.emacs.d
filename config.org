@@ -353,76 +353,91 @@ it.
 
 ** Themes
 
-Auto-switches [[https://github.com/catppuccin/emacs][Catppuccin]] between Latte (light) and Mocha (dark) following
+Auto-switches [[https://github.com/Fabiokleis/kanagawa-emacs][Kanagawa]] between Lotus (light) and Wave (dark) following
 the system appearance. [[https://github.com/LionyxML/auto-dark-emacs][=auto-dark=]] provides the detection cross-platform
 (D-Bus on Linux, =ns-system-appearance=/AppleScript/=osascript= on macOS), so
 this works the same on Linux and Darwin, in GUI and terminal frames. When no
 detection mechanism exists (e.g. a Linux TTY with no D-Bus session bus) it
-falls back to a fixed dark flavour rather than warning at startup.
+falls back to the fixed dark variant rather than warning at startup.
 
-Catppuccin ships one theme, =catppuccin=, and reads =catppuccin-flavor= when
-the theme file loads. So the switch sets the flavour first and then loads the
-theme with =load-theme=, disabling whatever is currently enabled first --
+=kanagawa-themes= ships one theme per variant (=kanagawa-wave=,
+=kanagawa-lotus=, =kanagawa-dragon=), so the switch loads the theme for the
+appearance with =load-theme=, disabling whatever is currently enabled first --
 =custom-enabled-themes= tracks that, and =load-theme= stacks rather than
-replaces, so a lingering theme would leave faces Catppuccin does not specify
+replaces, so a lingering theme would leave faces Kanagawa does not specify
 showing through with the wrong colours. =load-theme='s =NO-CONFIRM= argument
 is =t=, so nothing needs to go in =custom-safe-themes= for it to load without
 a prompt.
 
-Catppuccin colours the font-lock faces but gives them no slant or weight of
-their own (comments are italic only behind =catppuccin-italic-comments=), so
+The package has no public colour lookup, but it keeps each variant's palette
+in =kanagawa-themes-<variant>-colors=, an alist of role names (=fg=,
+=syn-keyword=, =vcs-added=, ...) to colours. =my/kanagawa-color= reads a role
+from the palette of whichever variant is enabled, and the face helpers below
+use it.
+
+Kanagawa makes comments italic and keywords bold italic, but leaves
+types/builtins upright and constants at normal weight, so
 =my/apply-font-faces= (below) forces italic comments/types/builtins and bold
 keywords/constants on every switch.
 
-Catppuccin gives the mode line its own =mantle=/=crust= background, which
+Kanagawa gives the mode line its own darker =bg-m3= background, which
 =my/apply-modeline-face= flattens to =default='s background with just a
-single-pixel top rule in the flavour's own =mauve= (=:overline=, since a face
-=:box= cannot draw one side only) on every switch, alongside the
-diff-hl/fringe/font fixes above. It also blends doom-modeline's left-edge
-=bar= segment into the same background: that segment is what forces the
-mode-line to =doom-modeline-height= in the first place (an invisible-image
+single-pixel top rule in the variant's keyword colour (=syn-keyword=, violet;
+=:overline=, since a face =:box= cannot draw one side only) on every switch,
+alongside the diff-hl/fringe/font fixes above. It also blends doom-modeline's
+left-edge =bar= segment into the same background: that segment is what forces
+the mode-line to =doom-modeline-height= in the first place (an invisible-image
 pixel count, not a real character), so removing the segment outright -- the
 first attempt -- silently let the mode-line collapse back to font height
 instead.
 
 =my/apply-tab-bar-faces= styles =tab-bar-mode='s tabs to match the
 centaur-tabs row: a flat =default= background, the selected tab marked by a
-=mauve= underline, and inactive tabs in =subtext1= (=subtext0= falls below
-4.5:1 contrast on Latte). Hover is =tab-bar-tab-highlight=, which Catppuccin
-leaves at Emacs' grey raised button, so it gets a =surface0= fill with the
-same padding instead.
+=syn-keyword= underline, and inactive tabs in =fg-dim= (8.9:1 on Wave and
+7.8:1 on Lotus, above the WCAG 2.2 AA 4.5:1 minimum). Kanagawa does not style
+the tab-bar faces, so hover (=tab-bar-tab-highlight=) would stay at Emacs'
+grey raised button; it gets a =bg-p1= fill with the same padding instead.
 
 #+begin_src emacs-lisp
-(use-package catppuccin-theme
+(use-package kanagawa-themes
   :config
   (defun my/theme-for-appearance (appearance)
-    "Return the Catppuccin flavour symbol for system APPEARANCE.
+    "Return the Kanagawa theme symbol for system APPEARANCE.
 APPEARANCE is `light' or `dark'.  Pure: no side effects, so it can be
 unit-tested without loading a theme."
-    (if (eq appearance 'light) 'latte 'mocha))
+    (if (eq appearance 'light) 'kanagawa-lotus 'kanagawa-wave))
+  (defun my/kanagawa-color (role)
+    "Return the colour for palette ROLE in the enabled Kanagawa variant.
+ROLE is a symbol from kanagawa-themes' variant palettes, such as `fg' or
+`syn-keyword'.  The variant is Lotus when `kanagawa-lotus' is enabled and
+Wave otherwise, which matches the fallback of `my/theme-for-appearance'."
+    (let ((palette (if (memq 'kanagawa-lotus custom-enabled-themes)
+                       kanagawa-themes-lotus-colors
+                     kanagawa-themes-wave-colors)))
+      (cadr (assq role palette))))
   (defun my/apply-diff-hl-faces ()
-    "Colour the diff-hl faces from the active Catppuccin flavour.
-Called on every flavour switch (and when diff-hl loads) so the fringe/margin
-indicators track Latte/Mocha instead of being pinned to one palette. No-op
-until diff-hl has loaded and defined its faces: the initial flavour is
+    "Colour the diff-hl faces from the active Kanagawa variant.
+Called on every variant switch (and when diff-hl loads) so the fringe/margin
+indicators track Lotus/Wave instead of being pinned to one palette. No-op
+until diff-hl has loaded and defined its faces: the initial variant is
 applied by the auto-dark block at startup, before the `:defer'red diff-hl
 package exists, and `set-face-attribute' on an undefined face errors. The
 diff-hl block re-invokes this once its deffaces have run."
     (when (facep 'diff-hl-change)
       (set-face-attribute 'diff-hl-change nil :background 'unspecified
-                          :foreground (catppuccin-color 'blue))
+                          :foreground (my/kanagawa-color 'vcs-changed))
       (set-face-attribute 'diff-hl-delete nil :background 'unspecified
-                          :foreground (catppuccin-color 'red))
+                          :foreground (my/kanagawa-color 'vcs-removed))
       (set-face-attribute 'diff-hl-insert nil :background 'unspecified
-                          :foreground (catppuccin-color 'green))))
+                          :foreground (my/kanagawa-color 'vcs-added))))
   (defun my/apply-fringe-face ()
     "Match `fringe' and `margin's backgrounds to `default''s background.
 Flycheck's indicators sit in the *margin*, immediately to the right of the
 fringe (see the Flycheck section), where the two backgrounds abut and any
 seam between them is exactly where the error/warning glyphs are read.
-Reads `default''s resolved background rather than `catppuccin-color': that
+Reads `default''s resolved background rather than `my/kanagawa-color': that
 lookup always returns the GUI colour, but on a 256-colour terminal
-Catppuccin draws `default' with a quantised one, so the two would not
+Kanagawa draws `default' with a quantised one, so the two would not
 match there. Done here, not at top level, so it reads the background after
 the theme is loaded -- see `my/apply-font-faces's docstring for why reading
 it at load time broke the first client frame of a daemon.
@@ -438,12 +453,12 @@ faces, so this stays a no-op rather than an error on an Emacs 30
     "Re-apply the selected tab's `centaur-tabs-set-bar' underline colour.
 `centaur-tabs-buffer-init' (hooked to `centaur-tabs-init-hook') only sets
 `centaur-tabs-selected''s `:underline' *once*, when `centaur-tabs-mode'
-first enables -- it is never re-run on a later theme switch. Catppuccin's
+first enables -- it is never re-run on a later theme switch. Kanagawa's
 own spec for `centaur-tabs-selected' does not mention `:underline' at all,
 but `load-theme' still wipes it: enabling a theme resets every attribute of
 every face it touches to `unspecified' before applying its own spec,
 discarding any `set-face-attribute' call made before that point. Without
-this, the underline is only ever visible for whichever flavour happened to
+this, the underline is only ever visible for whichever variant happened to
 be active when `centaur-tabs-mode' first enabled, and disappears the moment
 `my/apply-theme-for-appearance' loads the theme afterwards (including
 auto-dark's day/night switches).
@@ -466,53 +481,53 @@ since centaur-tabs is `:hook'ed rather than loaded eagerly."
   (defun my/apply-tab-bar-faces ()
     "Style `tab-bar-mode' tabs to match the centaur-tabs row below them.
 Flattens the bar to `default''s background and marks the selected tab with
-a `mauve' underline, the same accent `my/apply-modeline-face' uses.
-Catppuccin gives `tab-bar-tab' a `ctp-current' fill instead, and
-`load-theme' resets the face on every switch, so this re-runs from
-`my/apply-theme-for-appearance' like `my/apply-centaur-tabs-faces'.
-Inactive tabs use `subtext1': `subtext0' is only 4.37:1 against Latte's
-`base', below the WCAG 2.2 AA 4.5:1 minimum for text.
+a `syn-keyword' underline, the same accent `my/apply-modeline-face' uses.
+Kanagawa does not style the tab-bar faces, and `load-theme' can reset them
+on a switch, so this re-runs from `my/apply-theme-for-appearance' like
+`my/apply-centaur-tabs-faces'.
+Inactive tabs use `fg-dim': 8.9:1 against Wave's `bg' and 7.8:1 against
+Lotus's, above the WCAG 2.2 AA 4.5:1 minimum for text.
 Hover is `tab-bar-tab-highlight', the `mouse-face' that
 `tab-bar-tab-name-format-mouse-face' adds. Its built-in spec is a grey85
-raised button, so it gets a `surface0' fill with the same padding instead,
+raised button, so it gets a `bg-p1' fill with the same padding instead,
 which keeps the tab the same size under the pointer. It leaves `:underline'
-unspecified, so the selected tab keeps its `mauve' underline on hover.
+unspecified, so the selected tab keeps its underline on hover.
 tab-bar.el is preloaded, so its faces always exist and need no guard."
     (let* ((bg (face-attribute 'default :background nil t))
-           (hover-bg (catppuccin-color 'surface0))
+           (hover-bg (my/kanagawa-color 'bg-p1))
            (padding (list :line-width '(8 . 4) :color bg)))
       (set-face-attribute 'tab-bar nil
                           :background bg
-                          :foreground (catppuccin-color 'subtext1)
+                          :foreground (my/kanagawa-color 'fg-dim)
                           :box nil)
       (set-face-attribute 'tab-bar-tab nil
                           :background bg
-                          :foreground (catppuccin-color 'text)
+                          :foreground (my/kanagawa-color 'fg)
                           :weight 'bold
-                          :underline (catppuccin-color 'mauve)
+                          :underline (my/kanagawa-color 'syn-keyword)
                           :box padding)
       (set-face-attribute 'tab-bar-tab-inactive nil
                           :background bg
-                          :foreground (catppuccin-color 'subtext1)
+                          :foreground (my/kanagawa-color 'fg-dim)
                           :weight 'normal
                           :underline nil
                           :box padding)
       (set-face-attribute 'tab-bar-tab-highlight nil
                           :background hover-bg
-                          :foreground (catppuccin-color 'text)
+                          :foreground (my/kanagawa-color 'fg)
                           :box (list :line-width '(8 . 4) :color hover-bg))))
   (defun my/apply-font-faces ()
     "Re-apply the font/emphasis attributes `load-theme' strips or omits.
 Everything is Maple Mono NF now, so no face needs its own family: an
 unspecified family falls through to `default' at render time.  `default' is
-themed by Catppuccin (fg/bg), so re-specifying it on every `load-theme'
+themed by Kanagawa (fg/bg), so re-specifying it on every `load-theme'
 strips the family, height and weight -- the same reason
 `my/apply-diff-hl-faces' exists.
 
-Catppuccin gives the font-lock faces colour only, with no slant or weight of
-their own, so this forces italic comments/types/builtins and bold
-keywords/constants onto both flavours -- code emphasis would otherwise
-disappear entirely."
+Kanagawa makes comments italic and keywords bold italic, but leaves
+types/builtins upright and constants at normal weight, so this forces
+italic comments/types/builtins and bold keywords/constants onto both
+variants -- the emphasis would otherwise be inconsistent."
     (set-face-attribute 'default nil :font "Maple Mono NF"
                         :height 140 :weight 'medium)
     (dolist (face '(font-lock-comment-face font-lock-type-face
@@ -522,16 +537,16 @@ disappear entirely."
       (set-face-attribute face nil :weight 'bold)))
   (defun my/apply-modeline-face ()
     "Flatten the mode-line to `default''s background with only a top rule.
-Catppuccin gives the mode-line its own `mantle'/`crust' background; this
+Kanagawa gives the mode-line its own darker `bg-m3' background; this
 makes it blend into the buffer instead, keeping just a single-pixel top
 border (via `:overline', since `:box' cannot draw one side only) as a
 separator from the window above. Doom-modeline draws its segments on top of
 `mode-line-active'/`mode-line-inactive', so re-specifying those two (plus
 `mode-line', the parent face they inherit from) covers both focused and
 unfocused frames.
-The border is `mauve' from the active flavour's own palette (Catppuccin's
-accent colour, also used for `font-lock-keyword-face') rather than a
-mode-line face's foreground, so it stays an accent rather than body text.
+The border is `syn-keyword' from the active variant's own palette (violet,
+also used for `font-lock-keyword-face') rather than a mode-line face's
+foreground, so it stays an accent rather than body text.
 `doom-modeline-bar'/`doom-modeline-bar-inactive' (the coloured left-edge
 segment) get the same background instead of being dropped from the modeline:
 that segment's image is what forces the mode-line to `doom-modeline-height'
@@ -541,7 +556,7 @@ height and the mode-line silently collapsed back to font height.
 change actually redraws, since they are otherwise memoized until the next
 window-configuration change."
     (let ((bg (face-attribute 'default :background nil t))
-          (border (catppuccin-color 'mauve)))
+          (border (my/kanagawa-color 'syn-keyword)))
       (dolist (face '(mode-line mode-line-active mode-line-inactive))
         (set-face-attribute face nil
                              :background bg :box nil :overline border))
@@ -551,14 +566,12 @@ window-configuration change."
       (when (fboundp 'doom-modeline-refresh-bars)
         (doom-modeline-refresh-bars))))
   (defun my/apply-theme-for-appearance (appearance)
-    "Load the Catppuccin flavour for system APPEARANCE (`light'/`dark').
-Sets `catppuccin-flavor' *before* `load-theme', since the theme file reads
-it as it loads. Disables whatever theme is currently enabled first, so there
-is no lingering theme leaving faces Catppuccin does not specify with the
-wrong colours -- plain `load-theme' stacks rather than replaces."
+    "Load the Kanagawa variant for system APPEARANCE (`light'/`dark').
+Disables whatever theme is currently enabled first, so there is no lingering
+theme leaving faces Kanagawa does not specify with the wrong colours --
+plain `load-theme' stacks rather than replaces."
     (mapc #'disable-theme custom-enabled-themes)
-    (setq catppuccin-flavor (my/theme-for-appearance appearance))
-    (load-theme 'catppuccin t)
+    (load-theme (my/theme-for-appearance appearance) t)
     (my/apply-diff-hl-faces)
     (my/apply-fringe-face)
     (my/apply-font-faces)
@@ -566,7 +579,7 @@ wrong colours -- plain `load-theme' stacks rather than replaces."
     (my/apply-centaur-tabs-faces)
     (my/apply-tab-bar-faces)))
 
-;; Drive the flavour switch off the system appearance, cross-platform. auto-dark
+;; Drive the variant switch off the system appearance, cross-platform. auto-dark
 ;; detects light/dark (D-Bus on Linux, ns-system-appearance/AppleScript on
 ;; macOS) and runs the mode hooks; auto-dark must not load themes of its own
 ;; here (hence the nil theme vars), since `my/apply-theme-for-appearance' also
@@ -581,9 +594,9 @@ wrong colours -- plain `load-theme' stacks rather than replaces."
 ;; a viable theme detection mechanism!" at startup. `my/auto-dark-detectable-p'
 ;; mirrors auto-dark's own detection conditions without that warning side effect,
 ;; so we only enable the mode when it can work; otherwise we apply a fixed dark
-;; flavour and stay quiet.
+;; variant and stay quiet.
 (use-package auto-dark
-  :after catppuccin-theme
+  :after kanagawa-themes
   :custom
   (auto-dark-dark-theme nil)
   (auto-dark-light-theme nil)
@@ -612,7 +625,7 @@ side effect, so we can decide whether to enable `auto-dark-mode'."
   (if (my/auto-dark-detectable-p)
       (auto-dark-mode)
     ;; No detectable mechanism (e.g. Linux TTY/SSH). Skip the mode and its
-    ;; startup warning; apply a fixed dark flavour instead.
+    ;; startup warning; apply the fixed dark variant instead.
     (my/apply-theme-for-appearance 'dark)))
 #+end_src
 
@@ -624,9 +637,9 @@ side effect, so we can decide whether to enable `auto-dark-mode'."
   (nerd-icons-font-family "Maple Mono NF"))
 
 ;; The `default' face is applied in `my/apply-font-faces' (from the
-;; appearance hook), not here: Catppuccin re-specs `default' on every reload,
+;; appearance hook), not here: Kanagawa re-specs `default' on every reload,
 ;; which would strip a top-level family/size/weight. variable-pitch and
-;; fixed-pitch below are not themed by Catppuccin, so they are safe to set
+;; fixed-pitch below are not themed by Kanagawa, so they are safe to set
 ;; once here.
 ;; Prose (variable-pitch) is Inter, the one face that is not the code font, so
 ;; `mixed-pitch-mode' (enabled in org/markdown below) has something to switch to.
@@ -644,10 +657,10 @@ side effect, so we can decide whether to enable `auto-dark-mode'."
                     :weight 'medium)
 ;; Italics render in Maple Mono's own italic. `italic' is the base
 ;; face inherited by org/markdown emphasis, always slanted regardless of
-;; flavour. Catppuccin gives the font-lock faces no emphasis of their own,
+;; variant. Kanagawa only makes comments italic and keywords bold italic,
 ;; though, so `my/apply-font-faces' (called from the appearance hook) forces
-;; comment/type/builtin italics and keyword/constant bold onto both flavours --
-;; otherwise code emphasis vanishes entirely.
+;; comment/type/builtin italics and keyword/constant bold onto both variants --
+;; otherwise the code emphasis is inconsistent.
 
 (add-to-list 'default-frame-alist '(ns-transparent-titlebar . t))
 (add-to-list 'default-frame-alist '(ns-appearance . dark))
@@ -659,7 +672,7 @@ side effect, so we can decide whether to enable `auto-dark-mode'."
 ;; here at top level: reading the palette this way once, at *load* time, is
 ;; before the theme has been applied and, in a daemon, before any frame exists --
 ;; the first client frame got a mis-coloured fringe that only corrected itself
-;; on the next flavour switch, when the theme re-specified the face.
+;; on the next variant switch, when the theme re-specified the face.
 
 ;; Fallback for symbol glyphs the code/role fonts lack (Dingbats + Misc Symbols &
 ;; Arrows). Menlo is a monospace face that covers e.g. ✳ (U+2733). Note: the
@@ -678,7 +691,7 @@ side effect, so we can decide whether to enable `auto-dark-mode'."
 
 ;; Heading faces no longer get a family of their own -- everything is Maple Mono
 ;; -- so there is nothing to re-apply when org/markdown load. `default' and the
-;; italic slant are re-applied from the flavour hook, which is enough.
+;; italic slant are re-applied from the appearance hook, which is enough.
 #+end_src
 
 ** Mode-line (doom-modeline)
@@ -1407,9 +1420,9 @@ is enough."
                                   (unknown . "?")
                                   (ignored . "i")))
   :config
-  ;; Colour the faces from the current Catppuccin flavour (defined in the
-  ;; catppuccin-theme block). Re-applied here because diff-hl's own deffaces
-  ;; run when it loads, after the initial flavour has been applied at startup.
+  ;; Colour the faces from the current Kanagawa variant (defined in the
+  ;; kanagawa-themes block). Re-applied here because diff-hl's own deffaces
+  ;; run when it loads, after the initial variant has been applied at startup.
   (when (fboundp 'my/apply-diff-hl-faces)
     (my/apply-diff-hl-faces)))
 #+end_src
@@ -2134,10 +2147,10 @@ out to whatever =magit-delta-delta-executable= names -- a bare ~delta~ by defaul
 -- so the binary is in the Nix tool closure alongside the ELisp package.
 
 The syntax theme is chosen from the frame's =background-mode=, and the package's
-own defaults (~GitHub~ and ~Monokai Extended~) clash with the frame. delta ships
-both Catppuccin flavours directly -- =delta --list-syntax-themes= lists
-=Catppuccin Mocha= among the dark themes and =Catppuccin Latte= among the light
-ones -- so no nearest-match compromise is needed. This is deliberately *not* coupled to
+own defaults (~GitHub~ and ~Monokai Extended~) clash with the frame. delta has
+no built-in Kanagawa theme, so nix-darwin vendors =Kanagawa Wave= and
+=Kanagawa Lotus= tmTheme files into bat's configuration and rebuilds bat's
+theme cache, which delta reads. This is deliberately *not* coupled to
 [[*Themes][=my/theme-for-appearance=]]; it is delta's own theme name, picked
 because it names the same theme, not because the two selections need to move
 together.
@@ -2151,8 +2164,8 @@ double up.
   :after magit
   :hook (magit-mode . magit-delta-mode)
   :custom
-  (magit-delta-default-light-theme "Catppuccin Latte")
-  (magit-delta-default-dark-theme "Catppuccin Mocha"))
+  (magit-delta-default-light-theme "Kanagawa Lotus")
+  (magit-delta-default-dark-theme "Kanagawa Wave"))
 #+end_src
 
 ** TODO items (magit-todos)

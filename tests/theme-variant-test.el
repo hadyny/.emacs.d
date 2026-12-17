@@ -1,19 +1,20 @@
-;;; theme-variant-test.el --- Tests for the Catppuccin flavour switch -*- lexical-binding: t; -*-
+;;; theme-variant-test.el --- Tests for the Kanagawa variant switch -*- lexical-binding: t; -*-
 
-;; The configuration follows the system appearance with Catppuccin: Mocha (the
-;; dark flavour) and Latte (the light one).
+;; The configuration follows the system appearance with Kanagawa: Wave (the
+;; dark variant) and Lotus (the light one).
 ;;
-;; Catppuccin ships one theme, `catppuccin', and reads `catppuccin-flavor' when
-;; the theme file loads.  So the switch sets the flavour first, then runs
-;; `load-theme', preceded by `disable-theme' on every currently enabled theme:
+;; kanagawa-themes ships one theme per variant (`kanagawa-wave',
+;; `kanagawa-lotus').  So the switch runs `load-theme' on the theme for the
+;; appearance, preceded by `disable-theme' on every currently enabled theme:
 ;; `load-theme' stacks rather than replaces, and a lingering theme would leave
-;; faces Catppuccin does not specify showing through with the wrong colours.
+;; faces Kanagawa does not specify showing through with the wrong colours.
 ;;
-;; `my/theme-for-appearance' is the pure appearance -> flavour map the whole
+;; `my/theme-for-appearance' is the pure appearance -> theme map the whole
 ;; switch is built on; `my/apply-theme-for-appearance' is the effectful part
 ;; that loads it and repairs the faces `load-theme' re-specs, including
 ;; flattening the mode-line back to `default''s background with a top rule
-;; (`my/apply-modeline-face').
+;; (`my/apply-modeline-face').  `my/kanagawa-color' reads a palette role from
+;; the enabled variant for the face helpers.
 
 ;;; Code:
 
@@ -23,7 +24,8 @@
                                                (file-name-directory
                                                 (or load-file-name buffer-file-name))))
 
-(defvar catppuccin-flavor)
+(defvar kanagawa-themes-wave-colors)
+(defvar kanagawa-themes-lotus-colors)
 
 (defmacro theme-variant-test--with-stubbed-helpers (bindings &rest body)
   "Run BODY with every face-repair helper stubbed to `ignore'.
@@ -38,82 +40,77 @@ BINDINGS are extra `cl-letf' bindings that take precedence over the stubs."
               ,@bindings)
      ,@body))
 
-(ert-deftest theme-variant/light-is-latte ()
-  "A light appearance selects the Latte flavour."
+(ert-deftest theme-variant/light-is-lotus ()
+  "A light appearance selects the Lotus theme."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   ;; Act
-  (let ((flavor (my/theme-for-appearance 'light)))
+  (let ((theme (my/theme-for-appearance 'light)))
     ;; Assert
-    (should (eq flavor 'latte))))
+    (should (eq theme 'kanagawa-lotus))))
 
-(ert-deftest theme-variant/dark-is-mocha ()
-  "A dark appearance selects the Mocha flavour."
+(ert-deftest theme-variant/dark-is-wave ()
+  "A dark appearance selects the Wave theme."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   ;; Act
-  (let ((flavor (my/theme-for-appearance 'dark)))
+  (let ((theme (my/theme-for-appearance 'dark)))
     ;; Assert
-    (should (eq flavor 'mocha))))
+    (should (eq theme 'kanagawa-wave))))
 
-(ert-deftest theme-variant/unknown-defaults-to-mocha ()
-  "Anything other than `light' falls back to the dark Mocha flavour.
+(ert-deftest theme-variant/unknown-defaults-to-wave ()
+  "Anything other than `light' falls back to the dark Wave theme.
 The no-detection path in the auto-dark block relies on this."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   ;; Act
-  (let ((flavor (my/theme-for-appearance nil)))
+  (let ((theme (my/theme-for-appearance nil)))
     ;; Assert
-    (should (eq flavor 'mocha))))
+    (should (eq theme 'kanagawa-wave))))
 
-(ert-deftest theme-variant/apply-disables-enabled-themes-and-loads-catppuccin ()
-  "The switch disables every enabled theme, then loads `catppuccin'."
+(ert-deftest theme-variant/apply-disables-enabled-themes-and-loads-the-variant ()
+  "The switch disables every enabled theme, then loads the appearance's theme."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   (cfg-test-load-defun 'my/apply-theme-for-appearance)
-  (let ((catppuccin-flavor 'latte)
-        disabled loaded)
+  (let (disabled loaded)
     (theme-variant-test--with-stubbed-helpers
         (((symbol-function 'disable-theme)
           (lambda (theme) (push theme disabled)))
          ((symbol-function 'load-theme)
           (lambda (theme &rest _) (push theme loaded)))
-         ((symbol-value 'custom-enabled-themes) '(catppuccin)))
+         ((symbol-value 'custom-enabled-themes) '(kanagawa-lotus)))
       ;; Act
       (my/apply-theme-for-appearance 'dark)
       ;; Assert
-      (should (equal disabled '(catppuccin)))
-      (should (equal loaded '(catppuccin))))))
+      (should (equal disabled '(kanagawa-lotus)))
+      (should (equal loaded '(kanagawa-wave))))))
 
-(ert-deftest theme-variant/apply-sets-flavor-before-loading ()
-  "`catppuccin-flavor' is already the new flavour when `load-theme' runs.
-The theme file reads the flavour as it loads, so setting it afterwards would
-leave the previous flavour's colours on screen until the next switch."
+(ert-deftest theme-variant/apply-loads-lotus-for-light ()
+  "A light appearance loads `kanagawa-lotus' without a confirmation prompt."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   (cfg-test-load-defun 'my/apply-theme-for-appearance)
-  (let ((catppuccin-flavor 'mocha)
-        flavor-at-load)
+  (let (load-args)
     (theme-variant-test--with-stubbed-helpers
         (((symbol-function 'disable-theme) #'ignore)
          ((symbol-function 'load-theme)
-          (lambda (&rest _) (setq flavor-at-load catppuccin-flavor)))
+          (lambda (&rest args) (setq load-args args)))
          ((symbol-value 'custom-enabled-themes) nil))
       ;; Act
       (my/apply-theme-for-appearance 'light)
       ;; Assert
-      (should (eq flavor-at-load 'latte)))))
+      (should (equal load-args '(kanagawa-lotus t))))))
 
 (ert-deftest theme-variant/apply-repairs-the-themed-faces ()
-  "Loading a flavour re-applies the diff-hl, fringe, font, mode-line,
+  "Loading a variant re-applies the diff-hl, fringe, font, mode-line,
 centaur-tabs and tab-bar faces.  `load-theme' re-specs `default', the diff-hl
 faces, the fringe, the mode-line and both selected tabs, so every helper must
 run on each switch."
   ;; Arrange
   (cfg-test-load-defun 'my/theme-for-appearance)
   (cfg-test-load-defun 'my/apply-theme-for-appearance)
-  (let ((catppuccin-flavor 'latte)
-        calls)
+  (let (calls)
     (theme-variant-test--with-stubbed-helpers
         (((symbol-function 'disable-theme) #'ignore)
          ((symbol-function 'load-theme) #'ignore)
@@ -136,8 +133,56 @@ run on each switch."
       (dolist (helper '(diff-hl fringe fonts modeline centaur-tabs tab-bar))
         (should (memq helper calls))))))
 
+(ert-deftest theme-variant/kanagawa-color-reads-the-lotus-palette ()
+  "With `kanagawa-lotus' enabled, roles resolve from the Lotus palette."
+  ;; Arrange
+  (cfg-test-load-defun 'my/kanagawa-color)
+  (let ((kanagawa-themes-wave-colors '((fg "#wave-fg")))
+        (kanagawa-themes-lotus-colors '((fg "#lotus-fg")))
+        (custom-enabled-themes '(kanagawa-lotus)))
+    ;; Act
+    (let ((color (my/kanagawa-color 'fg)))
+      ;; Assert
+      (should (equal color "#lotus-fg")))))
+
+(ert-deftest theme-variant/kanagawa-color-defaults-to-the-wave-palette ()
+  "Without `kanagawa-lotus' enabled, roles resolve from the Wave palette.
+This matches `my/theme-for-appearance', which falls back to Wave."
+  ;; Arrange
+  (cfg-test-load-defun 'my/kanagawa-color)
+  (let ((kanagawa-themes-wave-colors '((fg "#wave-fg")))
+        (kanagawa-themes-lotus-colors '((fg "#lotus-fg")))
+        (custom-enabled-themes nil))
+    ;; Act
+    (let ((color (my/kanagawa-color 'fg)))
+      ;; Assert
+      (should (equal color "#wave-fg")))))
+
+(ert-deftest theme-variant/kanagawa-color-roles-exist-in-the-package ()
+  "Every role the config asks `my/kanagawa-color' for exists in both palettes.
+A misspelt role returns nil, and the face silently loses its colour.  Skipped
+when kanagawa-themes is not on the `load-path' (the unit-test `emacs-nox')."
+  ;; Arrange
+  (skip-unless (require 'kanagawa-themes nil t))
+  (cfg-test-load-defun 'my/kanagawa-color)
+  (let (roles missing)
+    (dolist (form (cfg-test-read-forms))
+      (dolist (call (cfg-test-find-all form 'my/kanagawa-color))
+        (let ((arg (nth 1 call)))
+          (when (eq (car-safe arg) 'quote)
+            (cl-pushnew (cadr arg) roles)))))
+    ;; Act
+    (dolist (theme '(kanagawa-wave kanagawa-lotus))
+      (let ((custom-enabled-themes (list theme)))
+        (dolist (role roles)
+          (unless (stringp (my/kanagawa-color role))
+            (push (cons theme role) missing)))))
+    ;; Assert
+    (should roles)
+    (should (null missing))))
+
 (ert-deftest theme-variant/modeline-face-matches-default-background ()
-  "The mode-line faces get `default''s background, no box, and a mauve overline.
+  "The mode-line faces get `default''s background, no box, and a keyword overline.
 The `bar' faces blend into that background instead of losing the segment
 outright, and the cached bar images are refreshed so the colour actually
 changes visibly."
@@ -148,10 +193,10 @@ changes visibly."
                (lambda (face attr &rest _)
                  (cond ((and (eq face 'default) (eq attr :background)) "#123456")
                        (t nil))))
-              ((symbol-function 'catppuccin-color)
-               (lambda (key &optional _flavor)
-                 (should (symbolp key))
-                 (when (eq key 'mauve) "#cba6f7")))
+              ((symbol-function 'my/kanagawa-color)
+               (lambda (role)
+                 (should (symbolp role))
+                 (when (eq role 'syn-keyword) "#957FB8")))
               ((symbol-function 'facep) (lambda (_face) t))
               ((symbol-function 'doom-modeline-refresh-bars)
                (lambda () (setq refreshed t)))
@@ -164,21 +209,21 @@ changes visibly."
         (let ((plist (cdr (assq face calls))))
           (should (equal (plist-get plist :background) "#123456"))
           (should (null (plist-get plist :box)))
-          (should (equal (plist-get plist :overline) "#cba6f7"))))
+          (should (equal (plist-get plist :overline) "#957FB8"))))
       (dolist (face '(doom-modeline-bar doom-modeline-bar-inactive))
         (let ((plist (cdr (assq face calls))))
           (should (equal (plist-get plist :background) "#123456"))))
       (should refreshed))))
 
 (ert-deftest theme-variant/package-is-in-the-closure ()
-  "flake.nix ships `catppuccin-theme' and no other theme package.
-Both flavours come from the one package, which also provides the
-`catppuccin-color' palette lookup the face helpers use."
+  "flake.nix ships `kanagawa-themes' and no other theme package.
+Both variants come from the one package, which also holds the palettes
+`my/kanagawa-color' reads."
   ;; Arrange / Act
   (let ((packages (cfg-test-nix-list "dotemacsPackageList")))
     ;; Assert
-    (should (member "catppuccin-theme" packages))
-    (dolist (stale '("doom-themes" "modus-themes" "tokyo-night"))
+    (should (member "kanagawa-themes" packages))
+    (dolist (stale '("catppuccin-theme" "doom-themes" "modus-themes" "tokyo-night"))
       (should-not (member stale packages)))))
 
 (ert-deftest theme-variant/no-stale-theme-symbols-remain ()
@@ -189,7 +234,8 @@ the closure."
   ;; Arrange / Act
   (let ((code (prin1-to-string (cfg-test-read-forms)))
         offenders)
-    (dolist (symbol '("doom-color" "doom-themes-" "doom-dracula"
+    (dolist (symbol '("catppuccin-color" "catppuccin-flavor" "catppuccin-theme"
+                      "doom-color" "doom-themes-" "doom-dracula"
                       "doom-solarized-light" "my/apply-gnus-group-news-low-fix"
                       "tokyo-night-get-color" "tokyo-night-flat-mode-line"
                       "my/tokyo-night-variant-for" "my/apply-tokyo-night-variant"
@@ -200,9 +246,9 @@ the closure."
     (should (null offenders))))
 
 (ert-deftest theme-variant/no-other-theme-is-loaded ()
-  "Every literal `load-theme' call names `catppuccin'.
+  "Every literal `load-theme' call names a Kanagawa Wave or Lotus theme.
 A second theme loaded via plain `load-theme' would show through wherever
-Catppuccin leaves a face unspecified."
+Kanagawa leaves a face unspecified."
   ;; Arrange / Act
   (let (offenders)
     (dolist (form (cfg-test-read-forms))
@@ -210,15 +256,15 @@ Catppuccin leaves a face unspecified."
         (let ((arg (nth 1 call)))
           ;; Only literal `(load-theme 'foo ...)' calls can be judged here.
           (when (and (eq (car-safe arg) 'quote)
-                     (not (eq (cadr arg) 'catppuccin)))
+                     (not (memq (cadr arg) '(kanagawa-wave kanagawa-lotus))))
             (push (cadr arg) offenders)))))
     ;; Assert
     (should (null offenders))))
 
-(ert-deftest theme-variant/auto-dark-loads-after-catppuccin ()
-  "`use-package auto-dark' waits for `catppuccin-theme'.
+(ert-deftest theme-variant/auto-dark-loads-after-kanagawa ()
+  "`use-package auto-dark' waits for `kanagawa-themes'.
 Its `:config' calls `my/apply-theme-for-appearance', which is defined in the
-`catppuccin-theme' block and calls `catppuccin-color'."
+`kanagawa-themes' block and calls `my/kanagawa-color'."
   ;; Arrange / Act
   (let (form)
     (dolist (f (cfg-test-read-forms))
@@ -226,7 +272,7 @@ Its `:config' calls `my/apply-theme-for-appearance', which is defined in the
         (when (eq (nth 1 up) 'auto-dark) (setq form up))))
     ;; Assert
     (should form)
-    (should (eq (cadr (memq :after form)) 'catppuccin-theme))))
+    (should (eq (cadr (memq :after form)) 'kanagawa-themes))))
 
 (provide 'theme-variant-test)
 ;;; theme-variant-test.el ends here

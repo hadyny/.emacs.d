@@ -1,14 +1,14 @@
 ;;; tab-bar-faces-test.el --- Tests for my/apply-tab-bar-faces -*- lexical-binding: t; -*-
 
 ;; `tab-bar-mode' tabs are styled to match the centaur-tabs row: a flat
-;; `default' background with the selected tab marked by a `mauve' underline.
-;; Catppuccin's own spec gives `tab-bar-tab' a `ctp-current' fill and
-;; `load-theme' resets every face it touches, so `my/apply-tab-bar-faces' must
-;; re-run on every variant switch, the same way `my/apply-centaur-tabs-faces'
-;; does (covered by `theme-variant/apply-repairs-the-themed-faces').
+;; `default' background with the selected tab marked by a `syn-keyword'
+;; underline.  Kanagawa does not style the tab-bar faces, and `load-theme' can
+;; reset them on a switch, so `my/apply-tab-bar-faces' must re-run on every
+;; variant switch, the same way `my/apply-centaur-tabs-faces' does (covered
+;; by `theme-variant/apply-repairs-the-themed-faces').
 ;;
-;; Inactive tabs use `subtext1': `subtext0' is only 4.37:1 against Latte's
-;; `base', below the WCAG 2.2 AA 4.5:1 minimum for text.
+;; Inactive tabs use `fg-dim': 8.9:1 against Wave's `bg' and 7.8:1 against
+;; Lotus's, above the WCAG 2.2 AA 4.5:1 minimum for text.
 ;;
 ;; tab-bar.el is preloaded, so its faces exist even in batch `emacs -Q' and the
 ;; function needs no `facep' guard.
@@ -22,12 +22,12 @@
                                                 (or load-file-name buffer-file-name))))
 
 (defconst tab-bar-faces-test--palette
-  '((mauve . "#cba6f7") (text . "#cdd6f4") (subtext1 . "#bac2de")
-    (surface0 . "#313244"))
-  "Mocha values returned by the stubbed `catppuccin-color'.")
+  '((syn-keyword . "#957FB8") (fg . "#DCD7BA") (fg-dim . "#C8C093")
+    (bg-p1 . "#2A2A37"))
+  "Wave values returned by the stubbed `my/kanagawa-color'.")
 
 (defmacro tab-bar-faces-test--with-theme (bg &rest body)
-  "Run BODY with `default''s background BG and `catppuccin-color' stubbed.
+  "Run BODY with `default''s background BG and `my/kanagawa-color' stubbed.
 Each face under test is reset first so attributes from an earlier test do
 not leak into the next."
   (declare (indent 1))
@@ -35,8 +35,8 @@ not leak into the next."
      (dolist (face '(tab-bar tab-bar-tab tab-bar-tab-inactive
                      tab-bar-tab-highlight))
        (face-spec-reset-face face))
-     (cl-letf (((symbol-function 'catppuccin-color)
-                (lambda (name) (alist-get name tab-bar-faces-test--palette)))
+     (cl-letf (((symbol-function 'my/kanagawa-color)
+                (lambda (role) (alist-get role tab-bar-faces-test--palette)))
                ((symbol-function 'face-attribute)
                 (lambda (face attr &optional frame inherit)
                   (if (and (eq face 'default) (eq attr :background))
@@ -48,97 +48,97 @@ not leak into the next."
   "The whole bar is flattened to `default''s background."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
-    (should (equal (face-attribute 'tab-bar :background) "#1e1e2e"))
-    (should (equal (face-attribute 'tab-bar-tab :background) "#1e1e2e"))
-    (should (equal (face-attribute 'tab-bar-tab-inactive :background) "#1e1e2e"))))
+    (should (equal (face-attribute 'tab-bar :background) "#1F1F28"))
+    (should (equal (face-attribute 'tab-bar-tab :background) "#1F1F28"))
+    (should (equal (face-attribute 'tab-bar-tab-inactive :background) "#1F1F28"))))
 
-(ert-deftest apply-tab-bar-faces/selected-tab-has-mauve-underline ()
-  "The selected tab is marked by a `mauve' underline in `text' colour."
+(ert-deftest apply-tab-bar-faces/selected-tab-has-keyword-underline ()
+  "The selected tab is marked by a `syn-keyword' underline in `fg' colour."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
-    (should (equal (face-attribute 'tab-bar-tab :underline) "#cba6f7"))
-    (should (equal (face-attribute 'tab-bar-tab :foreground) "#cdd6f4"))))
+    (should (equal (face-attribute 'tab-bar-tab :underline) "#957FB8"))
+    (should (equal (face-attribute 'tab-bar-tab :foreground) "#DCD7BA"))))
 
 (ert-deftest apply-tab-bar-faces/inactive-tab-has-no-underline ()
-  "Inactive tabs carry no underline and use the dimmer `subtext1'."
+  "Inactive tabs carry no underline and use the dimmer `fg-dim'."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
     (should-not (face-attribute 'tab-bar-tab-inactive :underline))
-    (should (equal (face-attribute 'tab-bar-tab-inactive :foreground) "#bac2de"))))
+    (should (equal (face-attribute 'tab-bar-tab-inactive :foreground) "#C8C093"))))
 
-(ert-deftest apply-tab-bar-faces/hover-fills-tab-with-surface0 ()
-  "Hovering a tab fills it with `surface0' in `text' colour.
+(ert-deftest apply-tab-bar-faces/hover-fills-tab-with-bg-p1 ()
+  "Hovering a tab fills it with `bg-p1' in `fg' colour.
 `tab-bar-tab-highlight' is the `mouse-face' that
 `tab-bar-tab-name-format-mouse-face' puts on every tab name.  Its built-in
-spec is a grey85/black raised button, which Catppuccin does not override."
+spec is a grey85/black raised button, which Kanagawa does not override."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
-    (should (equal (face-attribute 'tab-bar-tab-highlight :background) "#313244"))
-    (should (equal (face-attribute 'tab-bar-tab-highlight :foreground) "#cdd6f4"))))
+    (should (equal (face-attribute 'tab-bar-tab-highlight :background) "#2A2A37"))
+    (should (equal (face-attribute 'tab-bar-tab-highlight :foreground) "#DCD7BA"))))
 
 (ert-deftest apply-tab-bar-faces/hover-keeps-tab-size ()
-  "The hover box has the same padding as the tabs, coloured `surface0'.
+  "The hover box has the same padding as the tabs, coloured `bg-p1'.
 A different `:line-width' would make the tab grow or shrink under the
 pointer, and the built-in `released-button' style draws a 3D border."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
     (let ((hover (face-attribute 'tab-bar-tab-highlight :box))
           (tab (face-attribute 'tab-bar-tab :box)))
       (should (equal (plist-get hover :line-width) (plist-get tab :line-width)))
-      (should (equal (plist-get hover :color) "#313244"))
+      (should (equal (plist-get hover :color) "#2A2A37"))
       (should-not (plist-get hover :style)))))
 
 (ert-deftest apply-tab-bar-faces/hover-leaves-underline-to-the-tab ()
   "The hover face does not set `:underline'.
 `mouse-face' merges over the tab's own face, so leaving it unspecified keeps
-the `mauve' underline on the selected tab and adds none to inactive tabs."
+the `syn-keyword' underline on the selected tab and adds none to inactive tabs."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     ;; Act
     (my/apply-tab-bar-faces)
     ;; Assert
     (should (eq (face-attribute 'tab-bar-tab-highlight :underline) 'unspecified))))
 
-(ert-deftest apply-tab-bar-faces/tracks-flavour-switch ()
+(ert-deftest apply-tab-bar-faces/tracks-variant-switch ()
   "A second call with a new `default' background replaces the first."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-tab-bar-faces)
-  (tab-bar-faces-test--with-theme "#1e1e2e"
+  (tab-bar-faces-test--with-theme "#1F1F28"
     (my/apply-tab-bar-faces))
   ;; Act
-  (cl-letf (((symbol-function 'catppuccin-color)
-             (lambda (name) (alist-get name tab-bar-faces-test--palette)))
+  (cl-letf (((symbol-function 'my/kanagawa-color)
+             (lambda (role) (alist-get role tab-bar-faces-test--palette)))
             ((symbol-function 'face-attribute)
              (let ((orig (symbol-function 'face-attribute)))
                (lambda (face attr &optional frame inherit)
                  (if (and (eq face 'default) (eq attr :background))
-                     "#eff1f5"
+                     "#f2ecbc"
                    (funcall orig face attr frame inherit))))))
     (my/apply-tab-bar-faces))
   ;; Assert
-  (should (equal (face-attribute 'tab-bar :background) "#eff1f5"))
-  (should (equal (face-attribute 'tab-bar-tab :background) "#eff1f5")))
+  (should (equal (face-attribute 'tab-bar :background) "#f2ecbc"))
+  (should (equal (face-attribute 'tab-bar-tab :background) "#f2ecbc")))
 
 (ert-deftest tab-bar/mode-enabled-in-core-defaults ()
   "`tab-bar-mode' is switched on, so the styled tabs are actually shown.

@@ -7,14 +7,14 @@
 ;;
 ;; With one family for code, no face needs its own: an unspecified family falls
 ;; through to `default' at render time.  Two things do not survive/exist after
-;; the `load-theme' of a Catppuccin flavour and must be (re-)applied from the
+;; the `load-theme' of a Kanagawa variant and must be (re-)applied from the
 ;; appearance hook, the same reason `my/apply-diff-hl-faces' exists:
 ;;
 ;;   * `default' is themed (fg/bg), so a reload strips its family/height/weight;
-;;   * Catppuccin gives the font-lock faces colour only -- no slant or weight
-;;     (comments are italic only behind `catppuccin-italic-comments') -- so
-;;     italic comments/types/builtins and bold keywords/constants are forced
-;;     here, or code emphasis would vanish entirely.
+;;   * Kanagawa only makes comments italic and keywords bold italic -- types,
+;;     builtins and constants get colour only -- so italic
+;;     comments/types/builtins and bold keywords/constants are forced here,
+;;     or the code emphasis would be inconsistent.
 ;;
 ;; Ligatures: Maple Mono's `calt' can draw its arrows without composition, but
 ;; in practice that did not render here, so `ligature.el' composes the pair
@@ -41,10 +41,10 @@ be re-applied from the appearance hook, not just once at top level."
   (should (eq (face-attribute 'default :height) 140))
   (should (eq (face-attribute 'default :weight) 'medium)))
 
-(ert-deftest font-faces/forces-code-emphasis-on-both-flavours ()
+(ert-deftest font-faces/forces-code-emphasis-on-both-variants ()
   "Comment/type/builtin faces are italic; keyword/constant are bold.
-This must not depend on which flavour is currently loaded -- Catppuccin
-specifies none of this itself, so the helper has to force it."
+This must not depend on which variant is currently loaded -- Kanagawa
+specifies only part of this itself, so the helper has to force it."
   ;; Arrange
   (cfg-test-load-defun 'my/apply-font-faces)
   (dolist (face '(font-lock-comment-face font-lock-type-face

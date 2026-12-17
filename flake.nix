@@ -211,7 +211,6 @@
               apheleia
               auto-dark
               cape
-              catppuccin-theme
               centaur-tabs
               consult
               consult-flycheck
@@ -241,6 +240,7 @@
               gcmh
               helpful
               jinx
+              kanagawa-themes
               ligature
               magit
               magit-delta
@@ -455,7 +455,7 @@
           # lightweight emacs-nox. Each tests/*-test.el extracts a single defun
           # from the tangled config.el and exercises it in isolation (see
           # tests/config-test-helper.el), so the whole configuration need not
-          # load. Covers the auto-dark detection guard, the Catppuccin flavour
+          # load. Covers the auto-dark detection guard, the Kanagawa variant
           # map, the node_modules/.bin resolver, the Roslyn workspace-open plan,
           # and duplicate-keybinding detection. Tests that need the real package
           # set (command existence, evil undo system) self-skip here and run in
