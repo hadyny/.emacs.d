@@ -37,6 +37,8 @@ BINDINGS are extra `cl-letf' bindings that take precedence over the stubs."
               ((symbol-function 'my/apply-modeline-face) #'ignore)
               ((symbol-function 'my/apply-centaur-tabs-faces) #'ignore)
               ((symbol-function 'my/apply-tab-bar-faces) #'ignore)
+              ((symbol-function 'my/kanagawa-fix-org-hide) #'ignore)
+              ((symbol-function 'enable-theme) #'ignore)
               ,@bindings)
      ,@body))
 
@@ -100,7 +102,97 @@ The no-detection path in the auto-dark block relies on this."
       ;; Act
       (my/apply-theme-for-appearance 'light)
       ;; Assert
-      (should (equal load-args '(kanagawa-lotus t))))))
+      (should (equal load-args '(kanagawa-lotus t t))))))
+
+(ert-deftest theme-variant/apply-repairs-org-hide-before-enabling ()
+  "The switch loads the theme without enabling it, repairs `org-hide', then
+enables it.  Enabling first would hit the `org-hide'/`org-indent' cycle."
+  ;; Arrange
+  (cfg-test-load-defun 'my/theme-for-appearance)
+  (cfg-test-load-defun 'my/apply-theme-for-appearance)
+  (let (steps)
+    (theme-variant-test--with-stubbed-helpers
+        (((symbol-function 'disable-theme) #'ignore)
+         ((symbol-function 'load-theme)
+          (lambda (theme &rest _) (push (list 'load theme) steps)))
+         ((symbol-function 'my/kanagawa-fix-org-hide)
+          (lambda (theme) (push (list 'fix theme) steps)))
+         ((symbol-function 'enable-theme)
+          (lambda (theme) (push (list 'enable theme) steps)))
+         ((symbol-value 'custom-enabled-themes) nil))
+      ;; Act
+      (my/apply-theme-for-appearance 'dark)
+      ;; Assert
+      (should (equal (nreverse steps)
+                     '((load kanagawa-wave)
+                       (fix kanagawa-wave)
+                       (enable kanagawa-wave)))))))
+
+(ert-deftest theme-variant/fix-org-hide-copies-the-org-indent-spec ()
+  "`org-hide' gets the theme's own `org-indent' spec instead of inheriting it."
+  ;; Arrange
+  (cfg-test-load-defun 'my/kanagawa-fix-org-hide)
+  (let ((theme (make-symbol "test-theme"))
+        (indent-spec '((t (:foreground "#1F1F28" :background "#1F1F28")))))
+    (put theme 'theme-settings
+         (list (list 'theme-face 'org-hide theme '((t (:inherit org-indent))))
+               (list 'theme-face 'org-indent theme indent-spec)
+               (list 'theme-face 'org-done theme '((t (:foreground "#ffffff"))))))
+    ;; Act
+    (my/kanagawa-fix-org-hide theme)
+    ;; Assert
+    (let* ((settings (get theme 'theme-settings))
+           (spec-of (lambda (face) (nth 2 (assq face (mapcar #'cdr settings))))))
+      (should (= (length settings) 3))
+      (should (equal (funcall spec-of 'org-hide) indent-spec))
+      (should (equal (funcall spec-of 'org-done)
+                     '((t (:foreground "#ffffff"))))))))
+
+(ert-deftest theme-variant/fix-org-hide-is-a-no-op-without-org-indent ()
+  "A theme that does not specify `org-indent' keeps its `org-hide' spec."
+  ;; Arrange
+  (cfg-test-load-defun 'my/kanagawa-fix-org-hide)
+  (let ((theme (make-symbol "test-theme"))
+        (hide-spec '((t (:foreground "#000000")))))
+    (put theme 'theme-settings
+         (list (list 'theme-face 'org-hide theme hide-spec)))
+    ;; Act
+    (my/kanagawa-fix-org-hide theme)
+    ;; Assert
+    (should (equal (get theme 'theme-settings)
+                   (list (list 'theme-face 'org-hide theme hide-spec))))))
+
+(ert-deftest theme-variant/real-themes-load-without-an-org-hide-cycle ()
+  "Both real variants enable, and a new frame's `org-hide' recalculates,
+without the inheritance-cycle error.  A new frame recalculates `org-hide'
+while `org-indent' still has org-indent.el's `(:inherit org-hide)' spec;
+that is the state Corfu's popup frame hit.  Skipped when kanagawa-themes is
+not on the `load-path' (the unit-test `emacs-nox')."
+  ;; Arrange
+  (skip-unless (require 'kanagawa-themes nil t))
+  (require 'org-indent)
+  (cfg-test-load-defun 'my/kanagawa-fix-org-hide)
+  (let ((custom-theme-load-path
+         (cons (file-name-directory (locate-library "kanagawa-themes"))
+               custom-theme-load-path))
+        (frame (selected-frame))
+        (enabled custom-enabled-themes))
+    (unwind-protect
+        (dolist (theme '(kanagawa-wave kanagawa-lotus))
+          (mapc #'disable-theme custom-enabled-themes)
+          ;; Act
+          (load-theme theme t t)
+          (my/kanagawa-fix-org-hide theme)
+          (enable-theme theme)
+          (face-spec-reset-face 'org-hide frame)
+          (face-spec-set-2 'org-indent frame '(:inherit org-hide))
+          (face-spec-recalc 'org-hide frame)
+          ;; Assert
+          (should (eq (face-attribute 'org-hide :inherit frame) 'unspecified))
+          (should (equal (face-attribute 'org-hide :foreground frame)
+                         (face-attribute 'default :background frame))))
+      (mapc #'disable-theme custom-enabled-themes)
+      (mapc #'enable-theme (reverse enabled)))))
 
 (ert-deftest theme-variant/apply-repairs-the-themed-faces ()
   "Loading a variant re-applies the diff-hl, fringe, font, mode-line,

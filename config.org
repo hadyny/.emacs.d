@@ -391,6 +391,17 @@ pixel count, not a real character), so removing the segment outright -- the
 first attempt -- silently let the mode-line collapse back to font height
 instead.
 
+Kanagawa's own spec for =org-hide= is =(:inherit org-indent)=, but
+org-indent.el defines =org-indent= as =(:inherit org-hide)=. Emacs refuses
+that cycle whenever it recalculates =org-hide= while =org-indent= still has
+its default spec: in every new frame, for example Corfu's completion popup
+child frame, and in =load-theme= once org-indent is loaded. The error stops
+the popup from opening. So the switch loads the theme without enabling it,
+=my/kanagawa-fix-org-hide= copies the theme's =org-indent= spec (foreground
+and background both =bg=) into its =org-hide= entry, and only then enables
+it. =custom-theme-set-faces= cannot do this: on a theme that is not enabled
+yet, it adds a second =org-hide= entry, and the bad one still applies.
+
 =my/apply-tab-bar-faces= styles =tab-bar-mode='s tabs to match the
 centaur-tabs row: a flat =default= background, the selected tab marked by a
 =syn-keyword= underline, and inactive tabs in =fg-dim= (8.9:1 on Wave and
@@ -565,13 +576,38 @@ window-configuration change."
           (set-face-attribute face nil :background bg)))
       (when (fboundp 'doom-modeline-refresh-bars)
         (doom-modeline-refresh-bars))))
+  (defun my/kanagawa-fix-org-hide (theme)
+    "Break the `org-hide'/`org-indent' inheritance cycle in THEME.
+THEME's `org-hide' spec is `(:inherit org-indent)', and org-indent.el's
+`org-indent' is `(:inherit org-hide)', so recalculating `org-hide' before
+`org-indent' (a new frame, such as Corfu's popup) signals \"Face
+inheritance results in inheritance cycle\".  This replaces THEME's
+`org-hide' entry with THEME's own `org-indent' spec, which looks the same
+and inherits nothing.  Call it after `load-theme' with NO-ENABLE and before
+`enable-theme': `custom-theme-set-faces' on a theme that is not enabled
+adds a second entry instead of replacing the first.  No-op when THEME does
+not specify both faces."
+    (let* ((settings (get theme 'theme-settings))
+           (entry (lambda (face)
+                    (seq-find (lambda (setting)
+                                (and (eq (nth 0 setting) 'theme-face)
+                                     (eq (nth 1 setting) face)))
+                              settings)))
+           (hide (funcall entry 'org-hide))
+           (indent (funcall entry 'org-indent)))
+      (when (and hide indent)
+        (setf (nth 3 hide) (nth 3 indent)))))
   (defun my/apply-theme-for-appearance (appearance)
     "Load the Kanagawa variant for system APPEARANCE (`light'/`dark').
 Disables whatever theme is currently enabled first, so there is no lingering
 theme leaving faces Kanagawa does not specify with the wrong colours --
-plain `load-theme' stacks rather than replaces."
+plain `load-theme' stacks rather than replaces.  The theme is loaded
+without enabling it so `my/kanagawa-fix-org-hide' can repair its spec first."
     (mapc #'disable-theme custom-enabled-themes)
-    (load-theme (my/theme-for-appearance appearance) t)
+    (let ((theme (my/theme-for-appearance appearance)))
+      (load-theme theme t t)
+      (my/kanagawa-fix-org-hide theme)
+      (enable-theme theme))
     (my/apply-diff-hl-faces)
     (my/apply-fringe-face)
     (my/apply-font-faces)
